@@ -1,0 +1,23 @@
+# Keeps the free Supabase database from pausing (it pauses after ~7 days with no activity).
+# Every 3 days this loads the live site (which reads from the database) and pings the database API directly.
+name: Keep Overlap awake
+
+on:
+  schedule:
+    - cron: "17 14 */3 * *"   # every 3 days at 14:17 UTC (9:17am Eastern)
+  workflow_dispatch: {}        # lets you run it by hand from the Actions tab
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Load the live site
+        run: curl -fsS -o /dev/null -w "site: %{http_code}\n" --max-time 60 https://overlap-game.vercel.app/ || true
+      - name: Ping the database API
+        env:
+          # Publishable (public) key: it's already sent to every visitor's browser.
+          SUPABASE_URL: https://risvshehapjdrtwvhlmh.supabase.co
+          SUPABASE_KEY: sb_publishable_CzzAoak5Js7jvBQhGKdbGw_DB0sr0hX
+        run: |
+          curl -fsS --max-time 60 "$SUPABASE_URL/rest/v1/game_items?select=id&limit=1" \
+            -H "apikey: $SUPABASE_KEY" -H "Authorization: Bearer $SUPABASE_KEY" -o /dev/null -w "database: %{http_code}\n"
